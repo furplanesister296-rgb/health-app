@@ -145,6 +145,7 @@
     background: #f0f2f5; border-radius: 4px; padding: 1px 6px; text-align: center;
   }
   .check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .hint { font-size: 12px; color: var(--sub); margin-bottom: 10px; line-height: 1.6; }
   .check-row input { width: 18px; height: 18px; }
   .check-row span { font-size: 14px; }
 
@@ -191,6 +192,7 @@
     <button data-tab="training"><span class="ico">💪</span>運動</button>
     <button data-tab="meal"><span class="ico">🍽</span>食事</button>
     <button data-tab="timer"><span class="ico">⏱</span>タイマー</button>
+    <button data-tab="data"><span class="ico">💾</span>データ</button>
   </nav>
 </header>
 
@@ -323,6 +325,25 @@
     <div class="card" id="saveWorkoutCard" style="display:none;">
       <h2>🎉 おつかれさまでした！</h2>
       <button class="btn" id="saveWorkoutBtn">今日のトレーニングとして記録する</button>
+    </div>
+  </section>
+
+  <!-- ===== データタブ ===== -->
+  <section id="tab-data" class="tab">
+    <div class="card">
+      <h2>📤 データを書き出す</h2>
+      <p class="hint">この端末の全記録（体重・運動・食事）を1つの文字列にします。コピーしてメールなどで別の端末に送ってください。バックアップとしても使えます。</p>
+      <button class="btn" id="exportBtn">書き出す</button>
+      <button class="btn secondary" id="copyExportBtn" style="display:none;">コピーする</button>
+      <textarea id="exportArea" readonly style="display:none; margin-top:10px; font-size:11px; height:90px;"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>📥 データを読み込む</h2>
+      <p class="hint">別の端末で書き出した文字列を下に貼り付けて「読み込む」を押すと、記録がこの端末に取り込まれます。</p>
+      <textarea id="importArea" placeholder="ここに文字列を貼り付け" style="font-size:11px; height:90px;"></textarea>
+      <button class="btn mt" id="importBtn">読み込む</button>
+      <p class="hint">※ 同じ日付の記録は読み込んだ内容で上書きされます。それ以外のこの端末の記録はそのまま残ります。</p>
     </div>
   </section>
 </main>
@@ -644,6 +665,66 @@
     meals = meals.filter((m) => m.date !== date);
     meals.push(entry);
     renderMeals();
+  });
+
+  // ---------- データの書き出し・読み込み ----------
+  $("exportBtn").addEventListener("click", () => {
+    const payload = { app: "health-app", v: 1, exportedAt: todayStr(), weights, workouts, meals };
+    const area = $("exportArea");
+    area.value = JSON.stringify(payload);
+    area.style.display = "block";
+    $("copyExportBtn").style.display = "inline-block";
+    $("copyExportBtn").textContent = "コピーする";
+    area.focus();
+    area.select();
+  });
+
+  $("copyExportBtn").addEventListener("click", () => {
+    const area = $("exportArea");
+    const done = () => { $("copyExportBtn").textContent = "コピーしました！"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(area.value).then(done).catch(() => {
+        area.focus(); area.select(); document.execCommand("copy"); done();
+      });
+    } else {
+      area.focus(); area.select(); document.execCommand("copy"); done();
+    }
+  });
+
+  // 日付キーで統合（読み込んだデータが同日付を上書き、それ以外は残す）
+  function mergeByDate(current, incoming, validate) {
+    const map = new Map(current.map((x) => [x.date, x]));
+    let count = 0;
+    (incoming || []).forEach((x) => {
+      if (x && typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && validate(x)) {
+        map.set(x.date, x);
+        count++;
+      }
+    });
+    return { merged: [...map.values()], count };
+  }
+
+  $("importBtn").addEventListener("click", () => {
+    const text = $("importArea").value.trim();
+    if (!text) { alert("文字列を貼り付けてください"); return; }
+    let data;
+    try { data = JSON.parse(text); } catch { data = null; }
+    if (!data || data.app !== "health-app") {
+      alert("読み込めませんでした。書き出した文字列を最初から最後まで全部コピーして、貼り付け直してください。");
+      return;
+    }
+    const w = mergeByDate(weights, data.weights, (x) => typeof x.kg === "number" && x.kg > 0);
+    const t = mergeByDate(workouts, data.workouts, (x) => typeof x.done === "boolean");
+    const m = mergeByDate(meals, data.meals, () => true);
+    weights = w.merged;
+    workouts = t.merged;
+    meals = m.merged;
+    renderWeights();
+    renderWorkouts();
+    renderMeals();
+    fillMealForm($("mealDate").value);
+    $("importArea").value = "";
+    alert(`読み込みました！\n体重 ${w.count}件 / 運動 ${t.count}件 / 食事 ${m.count}件`);
   });
 
   // ---------- インターバルタイマー ----------
