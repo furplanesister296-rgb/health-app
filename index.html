@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>健康管理アプリ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f80ed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="健康管理">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #1f2933;
+    --sub: #6b7684;
+    --accent: #2f80ed;
+    --accent-dark: #1c5fc4;
+    --green: #27ae60;
+    --orange: #f2994a;
+    --red: #eb5757;
+    --border: #e1e6ec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 { font-size: 18px; margin-bottom: 12px; }
+  nav { display: flex; gap: 4px; }
+  nav button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 2px 10px;
+    border: none;
+    background: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sub);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+  }
+  nav button .ico { font-size: 18px; }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin-bottom: 12px; color: var(--text); }
+  label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+  input[type="date"], input[type="number"], input[type="text"], textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    background: #fbfcfd;
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .btn {
+    display: inline-block;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn.secondary { background: #e8edf3; color: var(--text); }
+  .btn.danger { background: var(--red); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .mt { margin-top: 12px; }
+  .stats { display: flex; gap: 10px; margin-bottom: 16px; }
+  .stat {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    text-align: center;
+  }
+  .stat .v { font-size: 20px; font-weight: 700; }
+  .stat .l { font-size: 11px; color: var(--sub); margin-top: 2px; }
+  .stat .v.down { color: var(--green); }
+  .stat .v.up { color: var(--red); }
+  canvas#weightChart { width: 100%; height: 220px; }
+  ul.entries { list-style: none; }
+  ul.entries li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  ul.entries li:last-child { border-bottom: none; }
+  ul.entries .date { color: var(--sub); font-size: 12px; min-width: 90px; }
+  ul.entries .del {
+    border: none; background: none; color: var(--sub);
+    cursor: pointer; font-size: 16px; padding: 4px 8px;
+  }
+  ul.entries .del:hover { color: var(--red); }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+  }
+  .badge.done { background: #e3f5ea; color: var(--green); }
+  .badge.rest-day { background: #f0f2f5; color: var(--sub); }
+  .memo { flex: 1; margin: 0 10px; white-space: pre-wrap; }
+  ul.entries li.meal { display: block; }
+  .meal-head { display: flex; align-items: center; justify-content: space-between; }
+  .meal-lines { margin-top: 4px; }
+  .meal-lines div { font-size: 13px; margin-top: 3px; }
+  .meal-tag {
+    display: inline-block; min-width: 3.2em; margin-right: 6px;
+    font-size: 11px; font-weight: 600; color: var(--sub);
+    background: #f0f2f5; border-radius: 4px; padding: 1px 6px; text-align: center;
+  }
+  .check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .check-row input { width: 18px; height: 18px; }
+  .check-row span { font-size: 14px; }
+
+  /* タイマー */
+  .timer-display {
+    text-align: center;
+    padding: 24px 16px;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+    transition: background 0.3s;
+  }
+  .timer-display.work { background: #eb5757; border-color: #eb5757; color: #fff; }
+  .timer-display.rest { background: #27ae60; border-color: #27ae60; color: #fff; }
+  .timer-display.prep { background: #f2994a; border-color: #f2994a; color: #fff; }
+  .timer-display.done-phase { background: #2f80ed; border-color: #2f80ed; color: #fff; }
+  .phase-label { font-size: 16px; font-weight: 700; letter-spacing: 2px; }
+  .time-big { font-size: 72px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .set-label { font-size: 15px; font-weight: 600; opacity: 0.9; }
+  .progress-outer {
+    height: 8px; background: rgba(0,0,0,0.12); border-radius: 999px;
+    margin-top: 14px; overflow: hidden;
+  }
+  .timer-display.work .progress-outer,
+  .timer-display.rest .progress-outer,
+  .timer-display.prep .progress-outer,
+  .timer-display.done-phase .progress-outer { background: rgba(255,255,255,0.3); }
+  .progress-inner { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.2s linear; }
+  .timer-display.work .progress-inner,
+  .timer-display.rest .progress-inner,
+  .timer-display.prep .progress-inner,
+  .timer-display.done-phase .progress-inner { background: #fff; }
+  .timer-controls { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
+  .timer-controls .btn { min-width: 110px; padding: 14px 18px; font-size: 16px; }
+  #saveWorkoutBtn { width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏃 健康管理アプリ</h1>
+  <nav>
+    <button data-tab="weight" class="active"><span class="ico">⚖️</span>体重</button>
+    <button data-tab="training"><span class="ico">💪</span>運動</button>
+    <button data-tab="meal"><span class="ico">🍽</span>食事</button>
+    <button data-tab="timer"><span class="ico">⏱</span>タイマー</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===== 体重タブ ===== -->
+  <section id="tab-weight" class="tab active">
+    <div class="stats">
+      <div class="stat"><div class="v" id="statLatest">--</div><div class="l">最新体重 (kg)</div></div>
+      <div class="stat"><div class="v" id="statDiff">--</div><div class="l">前回比 (kg)</div></div>
+      <div class="stat"><div class="v" id="statCount">0</div><div class="l">記録数</div></div>
+    </div>
+
+    <div class="card">
+      <h2>体重の推移</h2>
+      <canvas id="weightChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>体重を記録</h2>
+      <div class="row">
+        <div>
+          <label>日付</label>
+          <input type="date" id="weightDate">
+        </div>
+        <div>
+          <label>体重 (kg)</label>
+          <input type="number" id="weightValue" step="0.1" min="1" max="300" placeholder="65.0">
+        </div>
+      </div>
+      <button class="btn mt" id="addWeightBtn">記録する</button>
+      <div style="font-size:12px;color:var(--sub);margin-top:8px;">※ 同じ日付に記録すると上書きされます</div>
+    </div>
+
+    <div class="card">
+      <h2>記録一覧</h2>
+      <ul class="entries" id="weightList"></ul>
+    </div>
+  </section>
+
+  <!-- ===== トレーニングタブ ===== -->
+  <section id="tab-training" class="tab">
+    <div class="card">
+      <h2>トレーニングを記録</h2>
+      <label>日付</label>
+      <input type="date" id="trainDate">
+      <div class="check-row">
+        <input type="checkbox" id="trainDone" checked>
+        <span>トレーニングを行った</span>
+      </div>
+      <label>トレーニング内容</label>
+      <textarea id="trainMemo" placeholder="例：スクワット 8秒×20セット、腕立て伏せ 8秒×20セット"></textarea>
+      <button class="btn mt" id="addTrainBtn">記録する</button>
+      <div style="font-size:12px;color:var(--sub);margin-top:8px;">※ 同じ日付に記録すると上書きされます</div>
+    </div>
+
+    <div class="card">
+      <h2>トレーニング履歴</h2>
+      <ul class="entries" id="trainList"></ul>
+    </div>
+  </section>
+
+  <!-- ===== 食事タブ ===== -->
+  <section id="tab-meal" class="tab">
+    <div class="card">
+      <h2>食事を記録</h2>
+      <label>日付</label>
+      <input type="date" id="mealDate">
+      <div class="mt">
+        <label>朝食</label>
+        <input type="text" id="mealBreakfast" placeholder="例：トースト、目玉焼き、コーヒー">
+      </div>
+      <div class="mt">
+        <label>昼食</label>
+        <input type="text" id="mealLunch" placeholder="例：チキンサラダ、おにぎり">
+      </div>
+      <div class="mt">
+        <label>夕食</label>
+        <input type="text" id="mealDinner" placeholder="例：焼き魚、味噌汁、ごはん">
+      </div>
+      <div class="mt">
+        <label>間食</label>
+        <input type="text" id="mealSnack" placeholder="例：プロテイン、ナッツ">
+      </div>
+      <button class="btn mt" id="addMealBtn">記録する</button>
+      <div style="font-size:12px;color:var(--sub);margin-top:8px;">※ 日付を選ぶとその日の記録を呼び出せます。記録すると上書きされます</div>
+    </div>
+
+    <div class="card">
+      <h2>食事の履歴</h2>
+      <ul class="entries" id="mealList"></ul>
+    </div>
+  </section>
+
+  <!-- ===== タイマータブ ===== -->
+  <section id="tab-timer" class="tab">
+    <div class="timer-display" id="timerDisplay">
+      <div class="phase-label" id="phaseLabel">準備OK</div>
+      <div class="time-big" id="timeBig">8.0</div>
+      <div class="set-label" id="setLabel">セット 0 / 20</div>
+      <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
+    </div>
+
+    <div class="timer-controls">
+      <button class="btn" id="startBtn">スタート</button>
+      <button class="btn secondary" id="resetBtn">リセット</button>
+    </div>
+
+    <div class="card">
+      <h2>タイマー設定</h2>
+      <div class="row">
+        <div>
+          <label>運動時間 (秒)</label>
+          <input type="number" id="workSec" value="8" min="1" max="600">
+        </div>
+        <div>
+          <label>休憩時間 (秒)</label>
+          <input type="number" id="restSec" value="10" min="0" max="600">
+        </div>
+        <div>
+          <label>セット数</label>
+          <input type="number" id="setCount" value="20" min="1" max="200">
+        </div>
+      </div>
+      <div class="mt">
+        <label>種目名（記録用・任意）</label>
+        <input type="text" id="exerciseName" placeholder="例：スクワット">
+      </div>
+    </div>
+
+    <div class="card" id="saveWorkoutCard" style="display:none;">
+      <h2>🎉 おつかれさまでした！</h2>
+      <button class="btn" id="saveWorkoutBtn">今日のトレーニングとして記録する</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- ユーティリティ ----------
+  const $ = (id) => document.getElementById(id);
+  const todayStr = () => {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  };
+  const fmtDate = (iso) => {
+    const [y, m, d] = iso.split("-");
+    return `${y}/${m}/${d}`;
+  };
+  const load = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    catch { return fallback; }
+  };
+  const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+  // ---------- タブ切り替え ----------
+  document.querySelectorAll("nav button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      btn.classList.add("active");
+      $("tab-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "weight") drawChart();
+    });
+  });
+
+  // ---------- 体重 ----------
+  let weights = load("healthapp.weights", []); // [{date, kg}]
+
+  function renderWeights() {
+    weights.sort((a, b) => a.date.localeCompare(b.date));
+    save("healthapp.weights", weights);
+
+    const list = $("weightList");
+    list.innerHTML = "";
+    [...weights].reverse().forEach((w) => {
+      const li = document.createElement("li");
+      const date = document.createElement("span");
+      date.className = "date";
+      date.textContent = fmtDate(w.date);
+      const val = document.createElement("span");
+      val.textContent = w.kg.toFixed(1) + " kg";
+      val.style.fontWeight = "600";
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "✕";
+      del.title = "削除";
+      del.addEventListener("click", () => {
+        if (confirm(fmtDate(w.date) + " の記録を削除しますか？")) {
+          weights = weights.filter((x) => x.date !== w.date);
+          renderWeights();
+        }
+      });
+      li.append(date, val, del);
+      list.appendChild(li);
+    });
+    if (!weights.length) list.innerHTML = '<li style="color:var(--sub)">まだ記録がありません</li>';
+
+    // 統計
+    $("statCount").textContent = weights.length;
+    if (weights.length) {
+      const latest = weights[weights.length - 1].kg;
+      $("statLatest").textContent = latest.toFixed(1);
+      if (weights.length >= 2) {
+        const diff = latest - weights[weights.length - 2].kg;
+        const el = $("statDiff");
+        el.textContent = (diff > 0 ? "+" : "") + diff.toFixed(1);
+        el.className = "v " + (diff > 0 ? "up" : diff < 0 ? "down" : "");
+      } else {
+        $("statDiff").textContent = "--";
+        $("statDiff").className = "v";
+      }
+    } else {
+      $("statLatest").textContent = "--";
+      $("statDiff").textContent = "--";
+    }
+    drawChart();
+  }
+
+  $("addWeightBtn").addEventListener("click", () => {
+    const date = $("weightDate").value;
+    const kg = parseFloat($("weightValue").value);
+    if (!date) { alert("日付を入力してください"); return; }
+    if (!kg || kg <= 0) { alert("体重を正しく入力してください"); return; }
+    weights = weights.filter((w) => w.date !== date);
+    weights.push({ date, kg });
+    $("weightValue").value = "";
+    renderWeights();
+  });
+
+  // ---------- 体重グラフ（Canvas 手描き） ----------
+  function drawChart() {
+    const canvas = $("weightChart");
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = canvas.clientWidth || canvas.parentElement.clientWidth - 32;
+    const cssH = 220;
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    if (weights.length === 0) {
+      ctx.fillStyle = "#9aa5b1";
+      ctx.font = "13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("体重を記録すると", cssW / 2, cssH / 2 - 10);
+      ctx.fillText("グラフが表示されます", cssW / 2, cssH / 2 + 10);
+      return;
+    }
+
+    const data = weights; // 日付昇順
+    const pad = { top: 16, right: 14, bottom: 28, left: 44 };
+    const plotW = cssW - pad.left - pad.right;
+    const plotH = cssH - pad.top - pad.bottom;
+
+    const kgs = data.map((d) => d.kg);
+    let min = Math.min(...kgs), max = Math.max(...kgs);
+    if (max - min < 2) { const mid = (max + min) / 2; min = mid - 1; max = mid + 1; }
+    const range = max - min;
+    min -= range * 0.1;
+    max += range * 0.1;
+
+    const x = (i) => data.length === 1 ? pad.left + plotW / 2 : pad.left + (plotW * i) / (data.length - 1);
+    const y = (kg) => pad.top + plotH * (1 - (kg - min) / (max - min));
+
+    // 横グリッド線＋目盛り
+    ctx.strokeStyle = "#e1e6ec";
+    ctx.fillStyle = "#6b7684";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "right";
+    const gridLines = 4;
+    for (let g = 0; g <= gridLines; g++) {
+      const kg = min + ((max - min) * g) / gridLines;
+      const gy = y(kg);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, gy);
+      ctx.lineTo(cssW - pad.right, gy);
+      ctx.stroke();
+      ctx.fillText(kg.toFixed(1), pad.left - 6, gy + 4);
+    }
+
+    // 折れ線
+    ctx.strokeStyle = "#2f80ed";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    data.forEach((d, i) => {
+      if (i === 0) ctx.moveTo(x(i), y(d.kg));
+      else ctx.lineTo(x(i), y(d.kg));
+    });
+    ctx.stroke();
+
+    // 点
+    ctx.fillStyle = "#2f80ed";
+    data.forEach((d, i) => {
+      ctx.beginPath();
+      ctx.arc(x(i), y(d.kg), 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 日付ラベル（間引いて最大6個）
+    ctx.fillStyle = "#6b7684";
+    ctx.textAlign = "center";
+    const step = Math.max(1, Math.ceil(data.length / 6));
+    data.forEach((d, i) => {
+      if (i % step === 0 || i === data.length - 1) {
+        const [, m, dd] = d.date.split("-");
+        ctx.fillText(`${parseInt(m)}/${parseInt(dd)}`, x(i), cssH - 8);
+      }
+    });
+  }
+  window.addEventListener("resize", drawChart);
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => drawChart()).observe($("weightChart").parentElement);
+  }
+
+  // ---------- トレーニング記録 ----------
+  let workouts = load("healthapp.workouts", []); // [{date, done, memo}]
+
+  function renderWorkouts() {
+    workouts.sort((a, b) => b.date.localeCompare(a.date));
+    save("healthapp.workouts", workouts);
+    const list = $("trainList");
+    list.innerHTML = "";
+    workouts.forEach((w) => {
+      const li = document.createElement("li");
+      const date = document.createElement("span");
+      date.className = "date";
+      date.textContent = fmtDate(w.date);
+      const badge = document.createElement("span");
+      badge.className = "badge " + (w.done ? "done" : "rest-day");
+      badge.textContent = w.done ? "実施" : "休み";
+      const memo = document.createElement("span");
+      memo.className = "memo";
+      memo.textContent = w.memo || "";
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "✕";
+      del.title = "削除";
+      del.addEventListener("click", () => {
+        if (confirm(fmtDate(w.date) + " の記録を削除しますか？")) {
+          workouts = workouts.filter((x) => x.date !== w.date);
+          renderWorkouts();
+        }
+      });
+      li.append(date, badge, memo, del);
+      list.appendChild(li);
+    });
+    if (!workouts.length) list.innerHTML = '<li style="color:var(--sub)">まだ記録がありません</li>';
+  }
+
+  function upsertWorkout(date, done, memoAppend) {
+    const existing = workouts.find((w) => w.date === date);
+    if (existing) {
+      existing.done = done || existing.done;
+      if (memoAppend) {
+        existing.memo = existing.memo ? existing.memo + "\n" + memoAppend : memoAppend;
+      }
+    } else {
+      workouts.push({ date, done, memo: memoAppend || "" });
+    }
+    renderWorkouts();
+  }
+
+  $("addTrainBtn").addEventListener("click", () => {
+    const date = $("trainDate").value;
+    if (!date) { alert("日付を入力してください"); return; }
+    const done = $("trainDone").checked;
+    const memo = $("trainMemo").value.trim();
+    workouts = workouts.filter((w) => w.date !== date);
+    workouts.push({ date, done, memo });
+    $("trainMemo").value = "";
+    renderWorkouts();
+  });
+
+  // ---------- 食事記録 ----------
+  let meals = load("healthapp.meals", []); // [{date, breakfast, lunch, dinner, snack}]
+  const MEAL_FIELDS = [
+    ["breakfast", "mealBreakfast", "朝食"],
+    ["lunch", "mealLunch", "昼食"],
+    ["dinner", "mealDinner", "夕食"],
+    ["snack", "mealSnack", "間食"],
+  ];
+
+  function renderMeals() {
+    meals.sort((a, b) => b.date.localeCompare(a.date));
+    save("healthapp.meals", meals);
+    const list = $("mealList");
+    list.innerHTML = "";
+    meals.forEach((m) => {
+      const li = document.createElement("li");
+      li.className = "meal";
+
+      const head = document.createElement("div");
+      head.className = "meal-head";
+      const date = document.createElement("span");
+      date.className = "date";
+      date.textContent = fmtDate(m.date);
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "✕";
+      del.title = "削除";
+      del.addEventListener("click", () => {
+        if (confirm(fmtDate(m.date) + " の食事記録を削除しますか？")) {
+          meals = meals.filter((x) => x.date !== m.date);
+          renderMeals();
+          fillMealForm($("mealDate").value);
+        }
+      });
+      head.append(date, del);
+
+      const lines = document.createElement("div");
+      lines.className = "meal-lines";
+      MEAL_FIELDS.forEach(([key, , label]) => {
+        if (m[key]) {
+          const line = document.createElement("div");
+          const tag = document.createElement("span");
+          tag.className = "meal-tag";
+          tag.textContent = label;
+          line.append(tag, document.createTextNode(m[key]));
+          lines.appendChild(line);
+        }
+      });
+
+      li.append(head, lines);
+      list.appendChild(li);
+    });
+    if (!meals.length) list.innerHTML = '<li style="color:var(--sub)">まだ記録がありません</li>';
+  }
+
+  // 日付を選ぶとその日の記録をフォームに呼び出す
+  function fillMealForm(date) {
+    const m = meals.find((x) => x.date === date);
+    MEAL_FIELDS.forEach(([key, inputId]) => {
+      $(inputId).value = m ? (m[key] || "") : "";
+    });
+  }
+  $("mealDate").addEventListener("change", () => fillMealForm($("mealDate").value));
+
+  $("addMealBtn").addEventListener("click", () => {
+    const date = $("mealDate").value;
+    if (!date) { alert("日付を入力してください"); return; }
+    const entry = { date };
+    let hasContent = false;
+    MEAL_FIELDS.forEach(([key, inputId]) => {
+      entry[key] = $(inputId).value.trim();
+      if (entry[key]) hasContent = true;
+    });
+    if (!hasContent) { alert("いずれかの食事内容を入力してください"); return; }
+    meals = meals.filter((m) => m.date !== date);
+    meals.push(entry);
+    renderMeals();
+  });
+
+  // ---------- インターバルタイマー ----------
+  // 設定の保存・復元
+  const timerSettings = load("healthapp.timer", { work: 8, rest: 10, sets: 20 });
+  $("workSec").value = timerSettings.work;
+  $("restSec").value = timerSettings.rest;
+  $("setCount").value = timerSettings.sets;
+  ["workSec", "restSec", "setCount"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      save("healthapp.timer", {
+        work: parseInt($("workSec").value) || 8,
+        rest: parseInt($("restSec").value) || 0,
+        sets: parseInt($("setCount").value) || 1,
+      });
+      if (timer.state === "idle") resetTimer();
+    });
+  });
+
+  // 効果音（Web Audio）
+  let audioCtx = null;
+  function beep(freq, dur, vol = 0.3) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      osc.type = "sine";
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* 音が出せない環境では無視 */ }
+  }
+  const soundWorkStart = () => beep(1200, 0.25, 0.4);
+  const soundRestStart = () => beep(600, 0.25, 0.35);
+  const soundTick = () => beep(880, 0.08, 0.2);
+  const soundDone = () => { beep(880, 0.15); setTimeout(() => beep(1100, 0.15), 180); setTimeout(() => beep(1320, 0.4), 360); };
+
+  const timer = {
+    state: "idle",       // idle | prep | work | rest | paused | done
+    pausedFrom: null,    // paused 前の state
+    currentSet: 0,
+    phaseEndsAt: 0,      // タイムスタンプ(ms)
+    phaseDuration: 0,    // 現フェーズの長さ(ms)
+    remainingOnPause: 0, // 一時停止時の残り(ms)
+    intervalId: null,
+    lastWholeSec: null,
+  };
+  const PREP_SEC = 3;
+
+  function getSettings() {
+    return {
+      work: Math.max(1, parseInt($("workSec").value) || 8),
+      rest: Math.max(0, parseInt($("restSec").value) || 0),
+      sets: Math.max(1, parseInt($("setCount").value) || 1),
+    };
+  }
+
+  function setDisplay(phaseText, phaseClass, seconds, setText, progress) {
+    const disp = $("timerDisplay");
+    disp.className = "timer-display" + (phaseClass ? " " + phaseClass : "");
+    $("phaseLabel").textContent = phaseText;
+    $("timeBig").textContent = seconds;
+    $("setLabel").textContent = setText;
+    $("progressBar").style.width = (progress * 100).toFixed(1) + "%";
+  }
+
+  function startPhase(state, durationSec) {
+    timer.state = state;
+    timer.phaseDuration = durationSec * 1000;
+    timer.phaseEndsAt = Date.now() + timer.phaseDuration;
+    timer.lastWholeSec = null;
+  }
+
+  function tick() {
+    if (timer.state === "idle" || timer.state === "paused" || timer.state === "done") return;
+    const s = getSettings();
+    let remain = timer.phaseEndsAt - Date.now();
+
+    if (remain <= 0) {
+      // フェーズ終了 → 次のフェーズへ
+      if (timer.state === "prep") {
+        timer.currentSet = 1;
+        startPhase("work", s.work);
+        soundWorkStart();
+      } else if (timer.state === "work") {
+        if (timer.currentSet >= s.sets) {
+          finishTimer();
+          return;
+        }
+        if (s.rest > 0) {
+          startPhase("rest", s.rest);
+          soundRestStart();
+        } else {
+          timer.currentSet++;
+          startPhase("work", s.work);
+          soundWorkStart();
+        }
+      } else if (timer.state === "rest") {
+        timer.currentSet++;
+        startPhase("work", s.work);
+        soundWorkStart();
+      }
+      remain = timer.phaseEndsAt - Date.now();
+    }
+
+    // 残り3秒でカウント音（フェーズ切替音と重複しないよう1秒以上残っている時のみ）
+    const whole = Math.ceil(remain / 1000);
+    if (whole !== timer.lastWholeSec) {
+      timer.lastWholeSec = whole;
+      if (whole <= 3 && whole >= 1 && remain < timer.phaseDuration - 500) soundTick();
+    }
+
+    render(remain, s);
+  }
+
+  function render(remain, s) {
+    const sec = (Math.max(0, remain) / 1000).toFixed(1);
+    const progress = 1 - Math.max(0, remain) / timer.phaseDuration;
+    const setText = `セット ${timer.currentSet} / ${s.sets}`;
+    if (timer.state === "prep") setDisplay("準備", "prep", sec, `全 ${s.sets} セット`, progress);
+    else if (timer.state === "work") setDisplay("運動！", "work", sec, setText, progress);
+    else if (timer.state === "rest") setDisplay("休憩", "rest", sec, setText, progress);
+  }
+
+  function finishTimer() {
+    timer.state = "done";
+    clearInterval(timer.intervalId);
+    timer.intervalId = null;
+    const s = getSettings();
+    setDisplay("完了！", "done-phase", "0.0", `セット ${s.sets} / ${s.sets}`, 1);
+    soundDone();
+    $("startBtn").textContent = "スタート";
+    $("saveWorkoutCard").style.display = "block";
+  }
+
+  function resetTimer() {
+    timer.state = "idle";
+    timer.currentSet = 0;
+    if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
+    const s = getSettings();
+    setDisplay("準備OK", "", s.work.toFixed(1), `セット 0 / ${s.sets}`, 0);
+    $("startBtn").textContent = "スタート";
+    $("saveWorkoutCard").style.display = "none";
+  }
+
+  $("startBtn").addEventListener("click", () => {
+    if (timer.state === "idle" || timer.state === "done") {
+      // 新規スタート
+      $("saveWorkoutCard").style.display = "none";
+      timer.currentSet = 0;
+      startPhase("prep", PREP_SEC);
+      soundTick();
+      timer.intervalId = setInterval(tick, 100);
+      $("startBtn").textContent = "一時停止";
+    } else if (timer.state === "paused") {
+      // 再開
+      timer.state = timer.pausedFrom;
+      timer.phaseEndsAt = Date.now() + timer.remainingOnPause;
+      timer.intervalId = setInterval(tick, 100);
+      $("startBtn").textContent = "一時停止";
+    } else {
+      // 一時停止
+      timer.pausedFrom = timer.state;
+      timer.remainingOnPause = timer.phaseEndsAt - Date.now();
+      timer.state = "paused";
+      clearInterval(timer.intervalId);
+      timer.intervalId = null;
+      $("phaseLabel").textContent = "一時停止中";
+      $("startBtn").textContent = "再開";
+    }
+  });
+
+  $("resetBtn").addEventListener("click", resetTimer);
+
+  // タイマー完了 → トレーニング記録に保存
+  $("saveWorkoutBtn").addEventListener("click", () => {
+    const s = getSettings();
+    const name = $("exerciseName").value.trim() || "インターバルトレーニング";
+    const memoLine = `${name} ${s.work}秒×${s.sets}セット`;
+    upsertWorkout(todayStr(), true, memoLine);
+    $("saveWorkoutCard").style.display = "none";
+    alert("今日のトレーニングとして記録しました！");
+  });
+
+  // ---------- 初期化 ----------
+  $("weightDate").value = todayStr();
+  $("trainDate").value = todayStr();
+  $("mealDate").value = todayStr();
+  renderWeights();
+  renderWorkouts();
+  renderMeals();
+  fillMealForm(todayStr());
+  resetTimer();
+
+  // PWA: サーバー経由（https または localhost）のときだけオフライン対応を有効化
+  // file:// で開いた場合は Service Worker が使えないため登録しない
+  if ("serviceWorker" in navigator &&
+      (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
