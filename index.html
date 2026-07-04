@@ -146,6 +146,17 @@
   }
   .check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
   .hint { font-size: 12px; color: var(--sub); margin-bottom: 10px; line-height: 1.6; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
+  .preset-chip {
+    border: 1px solid var(--accent); color: var(--accent); background: #fff;
+    border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .preset-chip:active { background: #e8f0fd; }
+  .preset-chip.all { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .link-btn {
+    border: none; background: none; color: var(--sub); font-size: 12px;
+    text-decoration: underline; cursor: pointer; margin-top: 6px;
+  }
   .check-row input { width: 18px; height: 18px; }
   .check-row span { font-size: 14px; }
 
@@ -242,8 +253,17 @@
         <input type="checkbox" id="trainDone" checked>
         <span>トレーニングを行った</span>
       </div>
-      <label>トレーニング内容</label>
-      <textarea id="trainMemo" placeholder="例：スクワット 8秒×20セット、腕立て伏せ 8秒×20セット"></textarea>
+      <label>トレーニング内容（ボタンをタップで追加）</label>
+      <div class="preset-row" id="presetRow"></div>
+      <textarea id="trainMemo" placeholder="例：スクワット20回、腹筋20回"></textarea>
+      <div style="text-align: right;">
+        <button class="link-btn" id="editPresetsBtn">よく使うメニューを編集</button>
+      </div>
+      <div id="presetEditor" style="display:none;">
+        <label>よく使うメニュー（1行に1つ）</label>
+        <textarea id="presetEditArea" style="height:80px;"></textarea>
+        <button class="btn mt" id="savePresetsBtn">メニューを保存</button>
+      </div>
       <button class="btn mt" id="addTrainBtn">記録する</button>
       <div style="font-size:12px;color:var(--sub);margin-top:8px;">※ 同じ日付に記録すると上書きされます</div>
     </div>
@@ -576,6 +596,55 @@
     }
     renderWorkouts();
   }
+
+  // よく使うメニュー（プリセット）
+  let presets = load("healthapp.presets", ["スクワット20回", "腹筋20回", "腕立て伏せ20回"]);
+
+  function addToTrainMemo(text) {
+    const area = $("trainMemo");
+    if (area.value.includes(text)) return; // 二重追加を防ぐ
+    area.value = area.value.trim() ? area.value.trim() + "、" + text : text;
+  }
+
+  function renderPresets() {
+    save("healthapp.presets", presets);
+    const row = $("presetRow");
+    row.innerHTML = "";
+    presets.forEach((p) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "preset-chip";
+      chip.textContent = p;
+      chip.addEventListener("click", () => addToTrainMemo(p));
+      row.appendChild(chip);
+    });
+    if (presets.length >= 2) {
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "preset-chip all";
+      all.textContent = "✓ 全部追加";
+      all.addEventListener("click", () => presets.forEach(addToTrainMemo));
+      row.appendChild(all);
+    }
+  }
+
+  $("editPresetsBtn").addEventListener("click", () => {
+    const editor = $("presetEditor");
+    if (editor.style.display === "none") {
+      $("presetEditArea").value = presets.join("\n");
+      editor.style.display = "block";
+    } else {
+      editor.style.display = "none";
+    }
+  });
+
+  $("savePresetsBtn").addEventListener("click", () => {
+    const lines = $("presetEditArea").value.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (!lines.length) { alert("メニューを1つ以上入力してください"); return; }
+    presets = lines;
+    renderPresets();
+    $("presetEditor").style.display = "none";
+  });
 
   $("addTrainBtn").addEventListener("click", () => {
     const date = $("trainDate").value;
@@ -920,6 +989,7 @@
   renderWeights();
   renderWorkouts();
   renderMeals();
+  renderPresets();
   fillMealForm(todayStr());
   resetTimer();
 
